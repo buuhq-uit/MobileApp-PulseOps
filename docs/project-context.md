@@ -1,0 +1,1 @@
+# sample content for project context documentation
