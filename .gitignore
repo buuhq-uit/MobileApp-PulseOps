@@ -9,6 +9,13 @@
 **/dist/
 **/target/
 
+# ==========================================
+# Secrets & Keys (NEVER commit these)
+# ==========================================
+**/resources/firebase/serviceAccountKey.json
+**/*.key
+**/application-local.yml
+**/application-secret.yml
 
 
 # ---------- OS / File Explorer ----------

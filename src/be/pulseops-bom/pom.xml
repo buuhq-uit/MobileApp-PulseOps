@@ -13,7 +13,7 @@
     <packaging>pom</packaging>
 
     <properties>
-
+        <firebase.admin.version>9.4.3</firebase.admin.version>
     </properties>
 
     <dependencyManagement>
@@ -56,6 +56,13 @@
                 <groupId>org.liquibase</groupId>
                 <artifactId>liquibase-core</artifactId>
                 <version>${liquibase.version}</version>
+            </dependency>
+
+            <!-- Firebase Admin SDK -->
+            <dependency>
+                <groupId>com.google.firebase</groupId>
+                <artifactId>firebase-admin</artifactId>
+                <version>${firebase.admin.version}</version>
             </dependency>
         </dependencies>
     </dependencyManagement>

@@ -2,8 +2,14 @@
           xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
           xsi:schemaLocation="http://maven.apache.org/SETTINGS/1.0.0
                               https://maven.apache.org/xsd/settings-1.0.0.xsd">
+  <!--
+    Nexus mirror đã bị tắt vì không accessible từ môi trường dev cá nhân.
+    Maven sẽ dùng Maven Central mặc định.
+    Khi deploy trong môi trường công ty, uncomment block mirror bên dưới.
+  -->
+
+  <!--
   <mirrors>
-    <!-- Mirror mọi repository (dependencies, plugins...) qua Nexus -->
     <mirror>
       <id>nexus</id>
       <name>Nexus mirror</name>
@@ -11,17 +17,6 @@
       <mirrorOf>*</mirrorOf>
     </mirror>
   </mirrors>
+  -->
 
-<!--  <servers>-->
-<!--    &lt;!&ndash; Nếu Nexus yêu cầu auth để download &ndash;&gt;-->
-<!--    <server>-->
-<!--      <id>nexus</id>-->
-<!--      <username>YOUR_USERNAME</username>-->
-<!--      <password>YOUR_PASSWORD</password>-->
-<!--    </server>-->
-
-<!--    &lt;!&ndash; Nếu bạn có separate repo ids cho deploy, thêm server với id tương ứng &ndash;&gt;-->
-<!--  </servers>-->
-
-  <!-- (Tùy) proxies, profiles... -->
 </settings>

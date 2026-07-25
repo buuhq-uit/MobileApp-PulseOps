@@ -1,0 +1,54 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: pulseops-mobile-be
+
+  datasource:
+    url: jdbc:postgresql://localhost:5432/pulseops
+    username: pulseops
+    password: pulseops
+    driver-class-name: org.postgresql.Driver
+
+  jpa:
+    hibernate:
+      ddl-auto: update    # create-tables if not exist, update schema on change
+    show-sql: false
+    properties:
+      hibernate:
+        format_sql: true
+
+springdoc:
+  api-docs:
+    path: /api-docs
+  swagger-ui:
+    path: /swagger-ui.html
+    tags-sorter: alpha
+    operations-sorter: method
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
+  endpoint:
+    health:
+      show-details: always
+
+pulseops:
+  jwt:
+    # openssl rand -base64 64 で生成 / Generate with: openssl rand -base64 64
+    secret: cGFzc3dvcmQxMjM0NTY3ODkwYWJjZGVmZ2hpamtsbW5vcHFyc3R1dnd4eXoK
+    expiration-ms: 86400000   # 24 hours
+
+  anomaly:
+    threshold: 0.7             # score >= 0.7 → send alert notification
+
+  health-check:
+    interval-ms: 60000         # scheduler runs every 60 seconds
+    simulate: true             # true = mock data, false = call real endpoints
+
+  fcm:
+    enabled: false             # set true after serviceAccountKey.json is placed
+    service-account-key: classpath:firebase/serviceAccountKey.json
