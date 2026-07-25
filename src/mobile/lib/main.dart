@@ -54,8 +54,8 @@ void main() async {
       debugPrint('Foreground Notification: ${message.notification?.title}');
       debugPrint('Body: ${message.notification?.body}');
 
-      final context = navigatorKey.currentContext;
-      if (context != null) {
+      final overlay = navigatorKey.currentState?.overlay;
+      if (overlay != null) {
         late OverlayEntry overlayEntry;
         overlayEntry = OverlayEntry(
           builder: (context) => InAppNotificationDropdown(
@@ -70,7 +70,7 @@ void main() async {
             },
           ),
         );
-        Overlay.of(context).insert(overlayEntry);
+        overlay.insert(overlayEntry);
       }
     });
     FirebaseMessaging.onMessageOpenedApp.listen((RemoteMessage message) {
