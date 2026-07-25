@@ -78,8 +78,12 @@ public class AnomalyService {
         log.info("[Anomaly] service={} score={} severity={}", service.getName(), score, severity);
 
         // Trigger push notification for WARNING / CRITICAL
-        if (!"NORMAL".equals(severity)) {
+        // EXCEPTION: MAINTENANCE mode = no notification (planned downtime)
+        if (!"NORMAL".equals(severity) && !"MAINTENANCE".equals(service.getStatus())) {
             notificationService.sendAnomalyAlert(event, service);
+        } else if ("MAINTENANCE".equals(service.getStatus()) && !"NORMAL".equals(severity)) {
+            log.info("[Anomaly] Service '{}' is MAINTENANCE – score={} severity={}, notification suppressed.",
+                    service.getName(), score, severity);
         }
 
         return event;

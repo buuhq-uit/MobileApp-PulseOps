@@ -14,7 +14,6 @@ import java.util.List;
 
 /**
  * Seeds initial data (roles, users, system, services) on first startup.
- * Uses ApplicationRunner so it runs after the full context is initialized.
  * Safe to run multiple times – checks existence before inserting.
  */
 @Slf4j
@@ -56,11 +55,12 @@ public class DataInitializer implements ApplicationRunner {
     private void seedUsers() {
         if (userRepository.count() > 0) return;
 
-        Role adminRole = roleRepository.findByName("ADMIN").orElseThrow();
+        Role adminRole  = roleRepository.findByName("ADMIN").orElseThrow();
         Role viewerRole = roleRepository.findByName("VIEWER").orElseThrow();
 
         String defaultPassword = passwordEncoder.encode("admin123");
 
+        // ── System admin ──
         User admin = User.builder()
                 .username("admin")
                 .email("admin@pulseops.local")
@@ -69,6 +69,7 @@ public class DataInitializer implements ApplicationRunner {
                 .build();
         admin.getRoles().add(adminRole);
 
+        // ── Generic read-only viewer ──
         User viewer = User.builder()
                 .username("viewer")
                 .email("viewer@pulseops.local")
@@ -77,8 +78,26 @@ public class DataInitializer implements ApplicationRunner {
                 .build();
         viewer.getRoles().add(viewerRole);
 
-        userRepository.saveAll(List.of(admin, viewer));
-        log.info("[DataInitializer] Users seeded. (admin / admin123)");
+        // ── Service owner: buu.huynh ──
+        User buuHuynh = User.builder()
+                .username("buu.huynh")
+                .email("buu.huynh@pulseops.local")
+                .passwordHash(defaultPassword)
+                .enabled(true)
+                .build();
+        buuHuynh.getRoles().add(viewerRole);
+
+        // ── Service owner: hoang.tran ──
+        User hoangTran = User.builder()
+                .username("hoang.tran")
+                .email("hoang.tran@pulseops.local")
+                .passwordHash(defaultPassword)
+                .enabled(true)
+                .build();
+        hoangTran.getRoles().add(viewerRole);
+
+        userRepository.saveAll(List.of(admin, viewer, buuHuynh, hoangTran));
+        log.info("[DataInitializer] Users seeded: admin, viewer, buu.huynh, hoang.tran (all password: admin123)");
     }
 
     // ──────────────────────────────────────────────────────────────────────────
@@ -97,83 +116,83 @@ public class DataInitializer implements ApplicationRunner {
     }
 
     // ──────────────────────────────────────────────────────────────────────────
-    // Services (12 Omni services)
+    // Services (12 Omni services with owner assignment)
     // ──────────────────────────────────────────────────────────────────────────
     private void seedServices() {
         if (serviceRepository.count() > 0) return;
 
         MonitoredSystem system = systemRepository.findAll().get(0);
 
-        // ── Layer 3: Infrastructure (no deps) ──
+        // ── Layer 3: Infrastructure ──
         ServiceEntity postgres = svc(system, "SVC_10", "Omni Postgres DB", "Database",
-                "Database", "RUNNING", null);
+                "Database", "RUNNING", null, "hoang.tran");
         ServiceEntity redis = svc(system, "SVC_11", "Omni Redis", "Cache",
-                "Cache", "RUNNING", null);
+                "Cache", "RUNNING", null, "hoang.tran");
         ServiceEntity rabbit = svc(system, "SVC_12", "Omni RabbitMQ", "Message Queue",
-                "Message Queue", "RUNNING", null);
+                "Message Queue", "RUNNING", null, "buu.huynh");
         serviceRepository.saveAll(List.of(postgres, redis, rabbit));
 
-        // ── Layer 2: Identity (depends on postgres) ──
+        // ── Layer 2: Identity ──
         ServiceEntity identity = svc(system, "SVC_9", "Omni Identity Provider",
                 "Hệ thống quản lý người dùng", "Api", "RUNNING",
-                "github.com/kitarooo/Omni-Identity-Provider");
+                "github.com/kitarooo/Omni-Identity-Provider", "buu.huynh");
         identity.getDependencies().add(postgres);
         serviceRepository.save(identity);
 
-        // ── Layer 2: Core APIs (depends on postgres, redis, rabbit) ──
+        // ── Layer 2: Core APIs ──
         ServiceEntity portalApi = svc(system, "SVC_2", "Omni Portal Api",
                 "API cho ứng dụng web quản lý tài chính cá nhân", "Api", "RUNNING",
-                "github.com/kitarooo/Omni-portal-api");
+                "github.com/kitarooo/Omni-portal-api", "buu.huynh");
         portalApi.getDependencies().addAll(List.of(postgres, redis, rabbit));
 
         ServiceEntity mobileApi = svc(system, "SVC_4", "Omni Mobile Api",
                 "API cho ứng dụng di động quản lý tài chính cá nhân", "Api", "RUNNING",
-                "github.com/kitarooo/Omni-MobileApp-Api");
+                "github.com/kitarooo/Omni-MobileApp-Api", "buu.huynh");
         mobileApi.getDependencies().addAll(List.of(postgres, redis, rabbit));
 
         ServiceEntity repaymentApi = svc(system, "SVC_5", "Omni RePayment Api",
                 "Hệ thống API xử lý thanh toán", "Api", "RUNNING",
-                "github.com/kitarooo/Omni-Repayment-Api");
+                "github.com/kitarooo/Omni-Repayment-Api", "hoang.tran");
         repaymentApi.getDependencies().addAll(List.of(postgres, redis, rabbit));
 
         ServiceEntity repaymentJob = svc(system, "SVC_6", "Omni RePayment Job",
                 "Hệ thống xử lý thanh toán", "Job", "RUNNING",
-                "github.com/kitarooo/Omni-Repayment-Job");
+                "github.com/kitarooo/Omni-Repayment-Job", "hoang.tran");
         repaymentJob.getDependencies().addAll(List.of(postgres, redis, rabbit));
 
         ServiceEntity notification = svc(system, "SVC_8", "Omni Notification",
                 "Hệ thống thông báo", "Api", "RUNNING",
-                "github.com/kitarooo/Omni-Notification");
+                "github.com/kitarooo/Omni-Notification", "hoang.tran");
         notification.getDependencies().addAll(List.of(postgres, redis, rabbit));
 
         ServiceEntity report = svc(system, "SVC_7", "Omni Report",
                 "Hệ thống báo cáo tài chính", "Website", "RUNNING",
-                "github.com/kitarooo/Omni-Report");
+                "github.com/kitarooo/Omni-Report", "hoang.tran");
         report.getDependencies().addAll(List.of(postgres, redis, rabbit));
 
         serviceRepository.saveAll(List.of(portalApi, mobileApi, repaymentApi, repaymentJob, notification, report));
 
-        // ── Layer 1: Front-end clients ──
+        // ── Layer 1: Frontends ──
         ServiceEntity portal = svc(system, "SVC_1", "Omni Portal",
                 "Hệ thống quản lý tài chính cá nhân", "Website", "RUNNING",
-                "github.com/kitarooo/Omni-portal");
-        // SVC_1 depends on SVC_2 (Portal Api) based on context – treat as standalone
+                "github.com/kitarooo/Omni-portal", "buu.huynh");
         serviceRepository.save(portal);
 
         ServiceEntity mobileApp = svc(system, "SVC_3", "Omni Mobile App",
                 "Ứng dụng di động quản lý tài chính cá nhân", "Mobile App", "RUNNING",
-                "github.com/kitarooo/Omni-MobileApp");
+                "github.com/kitarooo/Omni-MobileApp", "buu.huynh");
         mobileApp.getDependencies().add(mobileApi);
         serviceRepository.save(mobileApp);
 
-        log.info("[DataInitializer] 12 Omni services seeded.");
+        log.info("[DataInitializer] 12 Omni services seeded with owner assignments.");
     }
 
     // ──────────────────────────────────────────────────────────────────────────
     // Helper
     // ──────────────────────────────────────────────────────────────────────────
     private ServiceEntity svc(MonitoredSystem system, String key, String name,
-                               String description, String type, String status, String repo) {
+                               String description, String type, String status,
+                               String repo, String ownerUsername) {
         return ServiceEntity.builder()
                 .system(system)
                 .serviceKey(key)
@@ -183,6 +202,7 @@ public class DataInitializer implements ApplicationRunner {
                 .serviceType(type)
                 .status(status)
                 .sourceRepo(repo)
+                .ownerUsername(ownerUsername)
                 .build();
     }
 }

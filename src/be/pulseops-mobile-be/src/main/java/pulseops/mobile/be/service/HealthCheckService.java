@@ -41,15 +41,41 @@ public class HealthCheckService {
 
         HealthSnapshot snapshot = simulate ? simulateHealthCheck(service) : realHealthCheck(service);
 
-        // Update service status
-        service.setStatus("UP".equals(snapshot.getStatus()) ? "RUNNING" : "DOWN");
-        serviceRepository.save(service);
+        boolean isUp = "UP".equals(snapshot.getStatus());
+        String currentStatus = service.getStatus();
 
+        // MAINTENANCE: keep status unchanged, still record health data
+        if ("MAINTENANCE".equals(currentStatus)) {
+            log.info("[HealthCheck] service={} is in MAINTENANCE – status preserved, health data recorded.",
+                    service.getName());
+        } else {
+            String newStatus = isUp ? "RUNNING" : "DOWN";
+
+            // AUTO-OPEN issue when service first goes DOWN
+            if ("DOWN".equals(newStatus) && !"DOWN".equals(currentStatus)) {
+                if ("NONE".equals(service.getIssueStatus())) {
+                    service.setIssueStatus("OPEN");
+                    log.warn("[Issue] Service '{}' went DOWN – issueStatus auto-set to OPEN", service.getName());
+                }
+            }
+
+            // AUTO-RESOLVE issue when service recovers (was OPEN, no one handling)
+            if ("RUNNING".equals(newStatus) && "DOWN".equals(currentStatus)) {
+                if ("OPEN".equals(service.getIssueStatus())) {
+                    service.setIssueStatus("RESOLVED");
+                    log.info("[Issue] Service '{}' recovered – issueStatus auto-set to RESOLVED", service.getName());
+                }
+            }
+
+            service.setStatus(newStatus);
+        }
+
+        serviceRepository.save(service);
         healthSnapshotRepository.save(snapshot);
         log.info("[HealthCheck] service={} status={} responseTime={}ms",
                 service.getName(), snapshot.getStatus(), snapshot.getResponseTimeMs());
 
-        // Trigger anomaly evaluation after each check
+        // Trigger anomaly evaluation (handles MAINTENANCE internally)
         anomalyService.evaluate(service);
 
         return toResponse(snapshot, service);

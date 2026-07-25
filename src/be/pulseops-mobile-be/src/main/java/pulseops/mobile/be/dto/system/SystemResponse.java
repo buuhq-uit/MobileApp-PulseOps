@@ -15,4 +15,5 @@ public class SystemResponse {
     private int totalServices;
     private long runningCount;
     private long downCount;
+    private long maintenanceCount; // số service đang trong chế độ bảo trì
 }

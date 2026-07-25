@@ -97,9 +97,17 @@ systems ──── services ──── service_dependencies (self-ref)
 
 **Seeding dữ liệu khởi động** (tự động qua `DataInitializer`):
 - 2 roles: `ADMIN`, `VIEWER`
-- 2 users: `admin / admin123` (ADMIN), `viewer / admin123` (VIEWER)
+- 2 roles: `ADMIN`, `VIEWER`
+- 4 users: `admin`, `viewer`, `buu.huynh`, `hoang.tran` (tất cả password: `admin123`)
 - 1 system: Omni System
-- 12 services với đầy đủ dependency relationships
+- 12 services với đầy đủ dependency relationships và `ownerUsername`
+
+| Username | Role | Owner của services |
+|----------|------|---------------------|
+| `admin` | ADMIN | Quản trị toàn hệ thống |
+| `viewer` | VIEWER | Chỉ xem |
+| `buu.huynh` | VIEWER | Portal, Mobile App/Api, Identity Provider, RabbitMQ |
+| `hoang.tran` | VIEWER | RePayment, Report, Notification, Postgres DB, Redis |
 
 ---
 
@@ -114,42 +122,192 @@ systems ──── services ──── service_dependencies (self-ref)
 
 ### 5.2 Quản lý System & Service
 
-- Xem danh sách systems với thống kê UP/DOWN
-- Xem chi tiết từng service kèm **dependency graph** (service phụ thuộc vào service nào)
-- Dữ liệu phản ánh đúng kiến trúc thực tế của Omni System
+- Xem danh sách systems với thống kê UP / DOWN / **MAINTENANCE**
+- Xem chi tiết từng service kèm **dependency graph**
+- Mỗi service có trưᤁng `ownerUsername` – có chủ sở hữu rõ ràng
+- Trưᤁng issue tracking: `issueStatus`, `handledBy`, `issueNote`
 
 ### 5.3 Anomaly Detection Engine
 
-**Thuật toán (đơn giản, phù hợp demo):**
+#### Tổng quan
+
+Hệ thống sử dụng phương pháp **Sliding Window Failure Rate** – đơn giản, dễ giải thích, phù hợp với giai đoạn demo mà vẫn đảm bảo tính thực tế.
+
+#### Cơ chế thu thập dữ liệu (Health Check)
+
+Mỗi 60 giây, `HealthCheckScheduler` kích hoạt `HealthCheckService` để kiểm tra tất cả services:
 
 ```
-score = số lần DOWN / 10 lần check gần nhất
-
-score < 0.3   → NORMAL   (bình thường)
-score 0.3–0.7 → WARNING  (cảnh báo)  
-score ≥ 0.7   → CRITICAL (nguy hiểm)
+Với mỗi service:
+  1. Nếu service có healthCheckUrl:
+       → Gọi HTTP GET {healthCheckUrl}/actuator/health
+       → status = UP nếu HTTP 200 + body.status = "UP"
+       → status = DOWN nếu timeout / lỗi / status khác
+  2. Nếu không có URL (mock mode):
+       → Sinh ngẫu nhiên: 90% UP, 10% DOWN
+       → Infrastructure services (DB/Redis/MQ): luôn UP
+  3. Lưu kết quả vào bảng health_snapshots:
+       (service_id, status, response_time_ms, error_rate, checked_at)
 ```
+
+#### Công thức tính Anomaly Score
+
+Sau mỗi lần health check, `AnomalyService` tính score theo **cửa sổ trượt 10 lần kiểm tra gần nhất**:
+
+```
+            số lần DOWN trong 10 lần gần nhất
+score  =  ─────────────────────────────────────
+                          10
+```
+
+**Ví dụ minh họa:**
+
+| Lần check | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | Score | Severity |
+|-----------|---|---|---|---|---|---|---|---|---|----|----|---------|
+| UP/DOWN   | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅  | **0.0** | NORMAL |
+| UP/DOWN   | ✅ | ✅ | ❌ | ✅ | ✅ | ✅ | ❌ | ✅ | ✅ | ✅  | **0.2** | NORMAL |
+| UP/DOWN   | ❌ | ✅ | ❌ | ✅ | ❌ | ✅ | ✅ | ❌ | ✅ | ✅  | **0.4** | ⚠️ WARNING |
+| UP/DOWN   | ❌ | ❌ | ❌ | ✅ | ❌ | ❌ | ❌ | ✅ | ❌ | ❌  | **0.8** | 🚨 CRITICAL |
+
+#### Phân loại mức độ nghiêm trọng
+
+```
+score = 0.0          → NORMAL    – Service hoàn toàn ổn định
+0.0 < score < 0.3    → NORMAL    – Có vài lỗi nhỏ, chưa đáng lo
+0.3 ≤ score < 0.7    → WARNING   – Cần chú ý, có dấu hiệu bất thường
+score ≥ 0.7          → CRITICAL  – Nguy hiểm, service gần như DOWN hoàn toàn
+```
+
+Ngưỡng `0.7` có thể cấu hình qua `application.yml`:
+```yaml
+pulseops:
+  anomaly:
+    threshold: 0.7   # CRITICAL khi score >= giá trị này
+```
+
+#### Luồng xử lý hoàn chỉnh
+
+```
+[Mỗi 60 giây]
+        │
+        ▼
+HealthCheckScheduler.runHealthChecks()
+        │
+        ├──► HealthCheckService.checkService(service)
+        │         │
+        │         ├── Gọi HTTP / Mock simulation
+        │         ├── Tính responseTimeMs
+        │         └── Lưu HealthSnapshot vào DB
+        │
+        └──► AnomalyService.evaluate(service)
+                  │
+                  ├── Lấy 10 HealthSnapshot gần nhất từ DB
+                  ├── Đếm số lần DOWN
+                  ├── score = downCount / 10
+                  ├── Xác định severity (NORMAL / WARNING / CRITICAL)
+                  ├── Lưu AnomalyEvent vào DB
+                  │
+                  └── Nếu severity ≠ NORMAL:
+                            │
+                            ▼
+                    NotificationService.sendAnomalyAlert()
+                            │
+                            ├── Lấy tất cả users có fcmToken
+                            ├── Gửi FCM push notification
+                            │     title: "🚨 Omni Report – CRITICAL"
+                            │     body:  "Omni Report had 8 DOWN out of last 10 checks (score=0.80)"
+                            └── Đánh dấu notificationSent = true trong DB
+```
+
+#### Ưu điểm của phương pháp này
+
+| Tiêu chí | Đánh giá |
+|----------|----------|
+| **Đơn giản** | Không cần model ML, dễ giải thích cho stakeholder |
+| **Real-time** | Cập nhật mỗi 60s, phát hiện bất thường nhanh |
+| **Chống nhiễu** | Cửa sổ 10 lần tránh báo nhầm khi có 1-2 lỗi thoáng qua |
+| **Configurable** | Ngưỡng cảnh báo cấu hình qua YAML, không cần deploy lại |
+| **Traceable** | Toàn bộ lịch sử lưu DB, có thể query audit |
 
 - Health check tự động mỗi **60 giây** qua Spring Scheduler
 - Mock simulation: 90% UP / 10% DOWN (cho phép test không cần hệ thống thật)
 - Hỗ trợ real check: gọi `{url}/actuator/health` nếu service có URL cấu hình
 - Toàn bộ lịch sử lưu vào bảng `health_snapshots` và `anomaly_events`
 
+
 ### 5.4 Push Notification (FCM)
 
 - Khi anomaly score vượt ngưỡng WARNING/CRITICAL → tự động gửi push notification
-- Gửi đến **tất cả** users có FCM token trong database
+- Gửi đến: **owner của service** + tất cả **ADMIN** users có FCM token
+- **MAINTENANCE exception**: nếu service đang bảo trì → không gửi notify
 - **Mock mode** (mặc định): log ra console, không cần Firebase key
 - **Real mode**: bật `pulseops.fcm.enabled=true` + cung cấp `serviceAccountKey.json`
 
-### 5.5 REST API hoàn chỉnh
+### 5.5 Maintenance Mode
+
+**Vấn đề:** Khi có lịch bảo trì có kế hoạch, hệ thống vẫn phát hiện DOWN và gửi cảnh báo nhầm lẫn.
+
+**Giải pháp:** Thêm trạng thái `MAINTENANCE` cho service:
+- Health check vẫn chạy (lưu lịch sử để audit)
+- Anomaly score vẫn tính
+- **Không gửi push notification**
+
+```bash
+# Bật bảo trì
+PUT /api/services/7/maintenance
+{ "enabled": true, "reason": "Nâng cấp schema DB - 2h" }
+
+# Tắt bảo trì (service tự động về RUNNING)
+PUT /api/services/7/maintenance
+{ "enabled": false }
+```
+
+### 5.6 Issue Tracking
+
+**Vấn đề:** Khi service DOWN, không biết ai đang xử lý, trạng thái nào.
+
+**Giải pháp:** Thêm 3 fields vào ServiceEntity: `issueStatus`, `handledBy`, `issueNote`
+
+| issueStatus | Trigger | Mô tả |
+|-------------|---------|--------|
+| `NONE` | Mặc định | Không có sự cố |
+| `OPEN` | **Tự động** khi DOWN lần đầu | Cần người nhận |
+| `IN_PROGRESS` | **Tự động** khi gán `handledBy` | Đang xử lý |
+| `RESOLVED` | Tự động khi recover (nếu OPEN) / gọi API | Đã giải quyết |
+
+```bash
+# Nhận xử lý sự cố → tự động chuyển OPEN → IN_PROGRESS
+PUT /api/services/7/issue
+{ "handledBy": "hoang.tran", "note": "Restart pod, kiểm tra log" }
+
+# Đóng ticket
+PUT /api/services/7/issue
+{ "issueStatus": "RESOLVED", "note": "Đã fix, service ổn định" }
+```
+
+### 5.7 REST API hoàn chỉnh
+
+**Auth:**
 
 | Method | Endpoint | Chức năng |
 |--------|----------|-----------|
 | POST | `/api/auth/login` | Đăng nhập, nhận JWT |
 | POST | `/api/auth/register` | Đăng ký tài khoản |
+
+**System & Service:**
+
+| Method | Endpoint | Chức năng |
+|--------|----------|-----------|
 | GET | `/api/systems` | Danh sách systems + thống kê |
-| GET | `/api/systems/{id}/services` | Services + dependencies của system |
+| GET | `/api/systems/{id}/services` | Services + dependencies + issueStatus |
+| GET | `/api/services/{id}` | Chi tiết service |
+| PUT | `/api/services/{id}/maintenance` | Bật/tắt bảo trì |
+| PUT | `/api/services/{id}/issue` | Cập nhật issue / gán người xử lý |
+
+**Monitoring:**
+
+| Method | Endpoint | Chức năng |
+|--------|----------|-----------|
 | GET | `/api/services/{id}/health` | Health snapshot mới nhất |
 | GET | `/api/services/{id}/anomaly` | Anomaly score + severity |
 | POST | `/api/health-check/trigger` | Trigger check thủ công |

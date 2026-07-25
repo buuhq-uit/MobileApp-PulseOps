@@ -6,6 +6,8 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import pulseops.mobile.be.dto.service.IssueUpdateRequest;
+import pulseops.mobile.be.dto.service.MaintenanceRequest;
 import pulseops.mobile.be.dto.service.ServiceResponse;
 import pulseops.mobile.be.dto.system.SystemResponse;
 import pulseops.mobile.be.service.SystemService;
@@ -43,5 +45,33 @@ public class SystemController {
     @Operation(summary = "Get service detail by ID")
     public ResponseEntity<ServiceResponse> getServiceById(@PathVariable Long id) {
         return ResponseEntity.ok(systemService.getServiceById(id));
+    }
+
+    // ── Maintenance ──────────────────────────────────────────────────────────
+
+    @PutMapping("/services/{id}/maintenance")
+    @Operation(
+        summary = "Toggle maintenance mode",
+        description = "Set MAINTENANCE to suppress anomaly alerts during planned downtime. " +
+                      "Health check still runs and data is recorded."
+    )
+    public ResponseEntity<ServiceResponse> setMaintenance(
+            @PathVariable Long id,
+            @RequestBody MaintenanceRequest req) {
+        return ResponseEntity.ok(systemService.setMaintenance(id, req));
+    }
+
+    // ── Issue tracking ───────────────────────────────────────────────────────
+
+    @PutMapping("/services/{id}/issue")
+    @Operation(
+        summary = "Update issue tracking",
+        description = "Update issue status (OPEN/IN_PROGRESS/RESOLVED/NONE) and assign a handler. " +
+                      "Assigning handledBy auto-escalates OPEN → IN_PROGRESS."
+    )
+    public ResponseEntity<ServiceResponse> updateIssue(
+            @PathVariable Long id,
+            @RequestBody IssueUpdateRequest req) {
+        return ResponseEntity.ok(systemService.updateIssue(id, req));
     }
 }

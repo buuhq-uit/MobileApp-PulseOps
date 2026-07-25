@@ -15,7 +15,12 @@ public class ServiceResponse {
     private String description;
     private String serviceType;
     private String sourceRepo;
+    private String ownerUsername;
     private String status;
+    // ── Issue tracking ──
+    private String issueStatus;   // NONE | OPEN | IN_PROGRESS | RESOLVED
+    private String handledBy;     // username xử lý
+    private String issueNote;     // ghi chú về sự cố / bảo trì
     private List<DependencyInfo> dependencies;
 
     @Data

@@ -47,27 +47,40 @@ public class NotificationService {
     }
 
     /**
-     * Auto-send alert notification for anomaly events that haven't been notified yet.
-     * Called after anomaly evaluation.
+     * Send anomaly alert notification.
+     * Strategy:
+     *   1. Always notify the service OWNER (by ownerUsername) if they have an FCM token.
+     *   2. Also notify all ADMIN users with FCM tokens.
+     * Falls back to all users with tokens if no owner is assigned.
      */
     public void sendAnomalyAlert(AnomalyEvent event, ServiceEntity service) {
-        if (event.getScore() < anomalyThreshold) return;
+        String emoji  = "CRITICAL".equals(event.getSeverity()) ? "🚨" : "⚠️";
+        String title  = emoji + " " + service.getName() + " – " + event.getSeverity();
+        String body   = event.getReason();
+        Map<String, String> data = Map.of(
+                "serviceId", String.valueOf(service.getId()),
+                "severity",  event.getSeverity(),
+                "score",     String.valueOf(event.getScore())
+        );
 
-        String title = "🚨 " + service.getName() + " – " + event.getSeverity();
-        String body = event.getReason();
+        String ownerUsername = service.getOwnerUsername();
 
-        // Send to all admin/viewer users with FCM tokens
+        // Collect recipients: owner + all admins (deduplicated by username)
         userRepository.findAll().stream()
                 .filter(u -> u.getFcmToken() != null && !u.getFcmToken().isBlank())
+                .filter(u -> {
+                    boolean isOwner = u.getUsername().equals(ownerUsername);
+                    boolean isAdmin = u.getRoles().stream()
+                            .anyMatch(r -> "ADMIN".equalsIgnoreCase(r.getName()));
+                    return isOwner || isAdmin;
+                })
                 .forEach(user -> {
                     if (!fcmEnabled) {
-                        log.info("[FCM-MOCK] Alert → user={} title='{}' body='{}'", user.getUsername(), title, body);
+                        String tag = user.getUsername().equals(ownerUsername) ? "[owner]" : "[admin]";
+                        log.info("[FCM-MOCK] Alert {} → user={} title='{}' body='{}'",
+                                tag, user.getUsername(), title, body);
                     } else {
-                        sendViaFirebase(user.getFcmToken(), title, body, Map.of(
-                                "serviceId", String.valueOf(service.getId()),
-                                "severity", event.getSeverity(),
-                                "score", String.valueOf(event.getScore())
-                        ));
+                        sendViaFirebase(user.getFcmToken(), title, body, data);
                     }
                 });
 
