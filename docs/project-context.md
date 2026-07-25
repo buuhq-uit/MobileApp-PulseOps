@@ -137,6 +137,9 @@
 
 ### 5.2 PulseOps Mobile App: khoan vội làm
 
+# 5 Verify
+
+
 ```shell
 
 # Reset DB hoàn toàn
@@ -157,23 +160,23 @@ http://localhost:8080/swagger-ui.html
 ```shell
 
 
-
-
 curl -X POST http://localhost:8080/api/auth/login   -H "Content-Type: application/json"   -d '{"username":"admin","password":"admin123"}'
 
 curl http://localhost:8080/api/systems/1/services \
   -H "Authorization: Bearer eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJhZG1pbiIsImlhdCI6MTc4NDk1NDMyNSwiZXhwIjoxNzg1MDQwNzI1fQ.s6ldaI9x3ZyPynLZzyhHo1-EAYIpKd42h_W_bGJ0zbA"
 
 # Bật bảo trì cho service 7 (Omni Report)
-PUT /api/services/7/maintenance
-{ "enabled": true, "reason": "Nâng cấp schema DB - 2h" }
+curl -X  PUT /api/services/7/maintenance -H "Content-Type: application/json" \
+-d { "enabled": true, "reason": "Nâng cấp schema DB - 2h" } \
+-H "Authorization: Bearer eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJhZG1pbiIsImlhdCI6MTc4NDk1NDMyNSwiZXhwIjoxNzg1MDQwNzI1fQ.s6ldaI9x3ZyPynLZzyhHo1-EAYIpKd42h_W_bGJ0zbA"
 
 # Assign hoang.tran xử lý sự cố
-PUT /api/services/7/issue
-{ "issueStatus": "IN_PROGRESS", "handledBy": "hoang.tran", "note": "Restart pod, kiểm tra log" }
+curl -X PUT /api/services/7/issue -H "Content-Type: application/json" \
+-d { "issueStatus": "IN_PROGRESS", "handledBy": "hoang.tran", "note": "Restart pod, kiểm tra log" } \
+-H "Authorization: Bearer eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJhZG1pbiIsImlhdCI6MTc4NDk1NDMyNSwiZXhwIjoxNzg1MDQwNzI1fQ.s6ldaI9x3ZyPynLZzyhHo1-EAYIpKd42h_W_bGJ0zbA"
 
 # Đóng ticket sau khi xong
-PUT /api/services/7/issue
-{ "issueStatus": "RESOLVED", "note": "Đã fix, service ổn định" }
-
+curl -X PUT /api/services/7/issue -H "Content-Type: application/json" \
+-d { "issueStatus": "RESOLVED", "note": "Đã fix, service ổn định" } \
+-H "Authorization: Bearer eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJhZG1pbiIsImlhdCI6MTc4NDk1NDMyNSwiZXhwIjoxNzg1MDQwNzI1fQ.s6ldaI9x3ZyPynLZzyhHo1-EAYIpKd42h_W_bGJ0zbA"
 ```
