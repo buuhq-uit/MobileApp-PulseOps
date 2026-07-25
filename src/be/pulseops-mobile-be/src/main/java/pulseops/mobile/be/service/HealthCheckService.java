@@ -51,12 +51,17 @@ public class HealthCheckService {
         } else {
             String newStatus = isUp ? "RUNNING" : "DOWN";
 
-            // AUTO-OPEN issue when service first goes DOWN
+            // AUTO-OPEN issue when service goes DOWN
+            // Reopen if: no previous issue (NONE) OR was resolved but failed again (RESOLVED)
+            // Keep IN_PROGRESS if someone is already handling it
             if ("DOWN".equals(newStatus) && !"DOWN".equals(currentStatus)) {
-                if ("NONE".equals(service.getIssueStatus())) {
+                String currentIssue = service.getIssueStatus();
+                if ("NONE".equals(currentIssue) || "RESOLVED".equals(currentIssue)) {
                     service.setIssueStatus("OPEN");
-                    log.warn("[Issue] Service '{}' went DOWN – issueStatus auto-set to OPEN", service.getName());
+                    log.warn("[Issue] Service '{}' went DOWN – issueStatus set to OPEN (was: {})",
+                            service.getName(), currentIssue);
                 }
+                // If IN_PROGRESS: someone is already on it, keep status unchanged
             }
 
             // AUTO-RESOLVE issue when service recovers (was OPEN, no one handling)

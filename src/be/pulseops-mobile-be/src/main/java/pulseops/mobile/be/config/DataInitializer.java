@@ -34,6 +34,7 @@ public class DataInitializer implements ApplicationRunner {
         seedUsers();
         seedSystem();
         seedServices();
+        seedSampleSystem();   // second demo system, idempotent
         log.info("[DataInitializer] Seed data ready.");
     }
 
@@ -187,9 +188,42 @@ public class DataInitializer implements ApplicationRunner {
         log.info("[DataInitializer] 12 Omni services seeded with owner assignments.");
     }
 
-    // ──────────────────────────────────────────────────────────────────────────
+    // ─────────────────────────────────────────────────────────────────────────────
+    // Sample System – second demo system (idempotent, checked by name)
+    // ─────────────────────────────────────────────────────────────────────────────
+    private void seedSampleSystem() {
+        if (systemRepository.findByName("Sample System").isPresent()) {
+            log.info("[DataInitializer] Sample System already exists, skipping.");
+            return;
+        }
+
+        // ── Create system ──
+        MonitoredSystem sample = MonitoredSystem.builder()
+                .name("Sample System")
+                .domain("Demo")
+                .description("Hệ thống mẫu dùng để demo các tính năng của PulseOps")
+                .build();
+        systemRepository.save(sample);
+
+        // ── Infrastructure ──
+        ServiceEntity sampleDb = svc(sample, "SAMPLE_DB", "Sample Database",
+                "PostgreSQL database của Sample System", "Database", "RUNNING",
+                null, "hoang.tran");
+        serviceRepository.save(sampleDb);
+
+        // ── Backend API ──
+        ServiceEntity sampleApi = svc(sample, "SAMPLE_API", "Sample API",
+                "REST API xử lý nghiệp vụ chính của Sample System", "Api", "RUNNING",
+                "github.com/kitarooo/Sample-Api", "buu.huynh");
+        sampleApi.getDependencies().add(sampleDb);
+        serviceRepository.save(sampleApi);
+
+        log.info("[DataInitializer] Sample System seeded: 2 services (Sample Database, Sample API)");
+    }
+
+    // ─────────────────────────────────────────────────────────────────────────────
     // Helper
-    // ──────────────────────────────────────────────────────────────────────────
+    // ─────────────────────────────────────────────────────────────────────────────
     private ServiceEntity svc(MonitoredSystem system, String key, String name,
                                String description, String type, String status,
                                String repo, String ownerUsername) {
