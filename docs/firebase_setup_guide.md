@@ -55,32 +55,172 @@ pulseops:
 
 ---
 
-## Bước 5: Lấy FCM Token từ Flutter App (Mobile)
+## Bước 5: FCM Token – Giải thích & Flutter Integration
 
-Trong Flutter app, thêm dependency `firebase_messaging` và lấy token:
+### 🔗 Mối quan hệ giữa Bước 4 và Bước 5
 
-```dart
-// pubspec.yaml
-dependencies:
-  firebase_messaging: ^15.0.0
-  firebase_core: ^3.0.0
+```
+Bước 4 (Backend – Server Key)          Bước 5 (Mobile – Device Token)
+─────────────────────────────          ──────────────────────────────
+serviceAccountKey.json                 FCM Token (chuỗi ~150 ký tự)
+        │                                        │
+        │ = "Chứng minh thư" của backend         │ = "Địa chỉ nhà" của thiết bị
+        │ → Firebase tin tưởng backend            │ → Firebase biết gửi đến máy nào
+        │                                        │
+        └──────────► Firebase Cloud Messaging ◄──┘
+                              │
+                              ▼
+                     Gửi push notification
+                     đến đúng thiết bị
 ```
 
-```dart
-// lib/services/fcm_service.dart
-import 'package:firebase_messaging/firebase_messaging.dart';
+**Tóm lại:**
+- **Bước 4** = Backend cần `serviceAccountKey.json` để **xác thực với Firebase** (chứng minh mình có quyền gửi notification)
+- **Bước 5** = Mobile app cần lấy **FCM Token** (định danh của từng thiết bị) rồi gửi lên backend để backend biết **gửi đến máy nào**
 
-class FcmService {
-  Future<String?> getToken() async {
-    String? token = await FirebaseMessaging.instance.getToken();
-    print('FCM Token: $token');
-    return token;
+---
+
+### 📱 FCM Token là gì?
+
+- Là một chuỗi ký tự dài (~150 ký tự) **Firebase tự sinh** cho mỗi lần cài app trên thiết bị
+- **Mỗi thiết bị có 1 token riêng** – backend lưu token này vào bảng `users.fcm_token`
+- Khi backend muốn gửi push notification cho user `hoang.tran` → backend lấy `fcm_token` của user đó → gửi qua Firebase API → Firebase chuyển đến điện thoại của `hoang.tran`
+
+---
+
+### 🔄 Luồng hoàn chỉnh
+
+```
+1. User mở Flutter app lần đầu
+        │
+        ▼
+2. Flutter gọi Firebase để lấy FCM Token
+   token = await FirebaseMessaging.instance.getToken()
+   → Firebase trả về: "fXjK9...abc123" (chuỗi ~150 ký tự)
+        │
+        ▼
+3. User đăng nhập → chỉ cần username + password
+   POST /api/auth/login
+   { "username": "hoang.tran", "password": "admin123" }
+        │
+        ▼
+4. Backend trả về JWT token (không cần fcmToken ở bước này)
+        │
+        ▼
+5. Sau khi login thành công → Flutter gọi API đăng ký thiết bị
+   POST /api/auth/register-device
+   Authorization: Bearer <jwt_token>
+   { "username": "hoang.tran", "fcmToken": "fXjK9...abc123" }
+        │
+        ▼
+6. Backend lưu token vào DB: users.fcm_token = "fXjK9...abc123"
+        │
+        ▼
+7. Khi Omni Report bị anomaly (owner = hoang.tran):
+   Backend lấy users.fcm_token của hoang.tran
+        │
+        ▼
+8. Backend dùng serviceAccountKey.json gọi Firebase API:
+   "Gửi đến token fXjK9...abc123 với nội dung: ⚠️ Omni Report – WARNING"
+        │
+        ▼
+9. Firebase chuyển notification đến điện thoại hoang.tran ✅
+```
+
+> [!TIP]
+> **Tại sao tách register-device ra?**
+> - Login chỉ là xác thực (username/password), không liên quan đến device
+> - User có thể login trên web mà không cần FCM token
+> - Khi reinstall app hoặc đổi điện thoại, chỉ cần gọi lại `/register-device` mà không cần login lại
+> - Dễ mở rộng hơn khi cần 1 user đăng ký nhiều thiết bị (tablet + phone)
+
+
+---
+
+### Flutter Setup (chi tiết)
+
+**1. Thêm Firebase vào Flutter project:**
+```bash
+# Cài FlutterFire CLI
+dart pub global activate flutterfire_cli
+
+# Trong thư mục Flutter project
+flutterfire configure --project=<your-firebase-project-id>
+
+flutterfire configure --project=pulseops-uit
+
+# Lệnh này tự tạo: lib/firebase_options.dart, android/app/google-services.json, ios/GoogleService-Info.plist
+```
+
+**2. pubspec.yaml:**
+```yaml
+dependencies:
+  firebase_core: ^3.0.0
+  firebase_messaging: ^15.0.0
+```
+
+**3. Khởi tạo Firebase trong `main.dart`:**
+```dart
+import 'package:firebase_core/firebase_core.dart';
+import 'firebase_options.dart'; // auto-generated bởi flutterfire configure
+
+void main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await Firebase.initializeApp(
+    options: DefaultFirebaseOptions.currentPlatform,  // ← từ firebase_options.dart
+  );
+  runApp(MyApp());
+}
+```
+
+**4. Lấy FCM Token và gửi lên backend khi login:**
+```dart
+// lib/services/auth_service.dart
+import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:http/http.dart' as http;
+import 'dart:convert';
+
+class AuthService {
+  final String baseUrl = 'http://localhost:8080';
+
+  Future<String?> login(String username, String password) async {
+    // 1. Lấy FCM token từ Firebase
+    String? fcmToken = await FirebaseMessaging.instance.getToken();
+    print('FCM Token: $fcmToken');  // Log để debug
+
+    // 2. Gửi login request kèm fcmToken
+    final response = await http.post(
+      Uri.parse('$baseUrl/api/auth/login'),
+      headers: {'Content-Type': 'application/json'},
+      body: jsonEncode({
+        'username': username,
+        'password': password,
+        'fcmToken': fcmToken,   // ← Backend lưu token này
+      }),
+    );
+
+    if (response.statusCode == 200) {
+      final data = jsonDecode(response.body);
+      return data['token'];  // JWT token để dùng các API khác
+    }
+    return null;
   }
 }
 ```
 
-- Khi login, gửi FCM token lên backend trong field `fcmToken` của `LoginRequest`
-- Backend sẽ tự lưu vào database và dùng để push notification
+**5. Xử lý notification khi app đang chạy:**
+```dart
+// Lắng nghe notification khi app foreground
+FirebaseMessaging.onMessage.listen((RemoteMessage message) {
+  print('Nhận notification: ${message.notification?.title}');
+  print('Body: ${message.notification?.body}');
+  // Hiển thị dialog hoặc snackbar trong app
+});
+```
+
+> [!NOTE]
+> `google-services.json` (Android) và `GoogleService-Info.plist` (iOS) là cấu hình phía **client** (tương đương việc app biết kết nối vào Firebase project nào). Khác với `serviceAccountKey.json` là cấu hình phía **server**. Cả hai đều lấy từ cùng một Firebase project.
+
 
 ---
 

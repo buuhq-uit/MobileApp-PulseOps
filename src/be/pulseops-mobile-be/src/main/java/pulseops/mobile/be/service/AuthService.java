@@ -12,6 +12,7 @@ import org.springframework.util.StringUtils;
 import pulseops.mobile.be.domain.Role;
 import pulseops.mobile.be.domain.User;
 import pulseops.mobile.be.dto.auth.AuthResponse;
+import pulseops.mobile.be.dto.auth.DeviceRegistrationRequest;
 import pulseops.mobile.be.dto.auth.LoginRequest;
 import pulseops.mobile.be.dto.auth.RegisterRequest;
 import pulseops.mobile.be.repository.RoleRepository;
@@ -38,19 +39,29 @@ public class AuthService {
         );
         SecurityContextHolder.getContext().setAuthentication(authentication);
 
-        // Update FCM token if provided
-        if (StringUtils.hasText(request.getFcmToken())) {
-            userRepository.findByUsername(request.getUsername()).ifPresent(user -> {
-                user.setFcmToken(request.getFcmToken());
-                userRepository.save(user);
-            });
-        }
-
         String token = jwtTokenProvider.generateToken(authentication);
         User user = userRepository.findByUsername(request.getUsername())
                 .orElseThrow(() -> new RuntimeException("User not found"));
 
         return buildAuthResponse(token, user);
+    }
+
+    /**
+     * Register (or update) the FCM device token for a user.
+     * Called by Flutter AFTER login, independently of the auth flow.
+     *
+     * - One user can have one active device token at a time.
+     * - Calling again replaces the previous token (e.g. app reinstall).
+     */
+    @Transactional
+    public String registerDevice(DeviceRegistrationRequest request) {
+        User user = userRepository.findByUsername(request.getUsername())
+                .orElseThrow(() -> new RuntimeException("User not found: " + request.getUsername()));
+
+        user.setFcmToken(request.getFcmToken());
+        userRepository.save(user);
+
+        return "Device registered for user: " + request.getUsername();
     }
 
     @Transactional

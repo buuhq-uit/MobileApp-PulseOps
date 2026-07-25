@@ -50,5 +50,5 @@ pulseops:
     simulate: true             # true = mock data, false = call real endpoints
 
   fcm:
-    enabled: false             # set true after serviceAccountKey.json is placed
+    enabled: true             # set true after serviceAccountKey.json is placed
     service-account-key: classpath:firebase/serviceAccountKey.json
