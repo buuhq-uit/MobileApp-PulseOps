@@ -252,6 +252,78 @@ class ServiceDetailPage extends StatelessWidget {
                           ],
                         ),
                       ),
+                      const SizedBox(height: 24),
+
+                      // Incident Tracking Panel
+                      Container(
+                        padding: const EdgeInsets.all(20),
+                        decoration: BoxDecoration(
+                          color: theme.colorScheme.surface.withOpacity(0.4),
+                          borderRadius: BorderRadius.circular(20),
+                          border: Border.all(color: Colors.white.withOpacity(0.05)),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Incident Tracking',
+                              style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+                            ),
+                            const SizedBox(height: 16),
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                const Text('Issue Status:', style: TextStyle(color: Colors.grey)),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                  decoration: BoxDecoration(
+                                    color: (service.issueStatus == 'OPEN' || service.issueStatus == 'IN_PROGRESS'
+                                            ? Colors.orangeAccent
+                                            : (service.issueStatus == 'RESOLVED' ? const Color(0xFF10B981) : Colors.grey))
+                                        .withOpacity(0.1),
+                                    borderRadius: BorderRadius.circular(6),
+                                  ),
+                                  child: Text(
+                                    service.issueStatus,
+                                    style: TextStyle(
+                                      color: service.issueStatus == 'OPEN' || service.issueStatus == 'IN_PROGRESS'
+                                          ? Colors.orangeAccent
+                                          : (service.issueStatus == 'RESOLVED' ? const Color(0xFF10B981) : Colors.grey),
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 11,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const Divider(height: 24),
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                const Text('Assignee (Handled By):', style: TextStyle(color: Colors.grey)),
+                                Text(
+                                  service.handledBy.isNotEmpty ? service.handledBy : 'Unassigned',
+                                  style: TextStyle(
+                                    fontWeight: FontWeight.bold,
+                                    color: service.handledBy.isNotEmpty ? theme.colorScheme.primary : Colors.grey,
+                                  ),
+                                ),
+                              ],
+                            ),
+                            if (service.issueNote.isNotEmpty) ...[
+                              const Divider(height: 24),
+                              const Text('Latest Activity Note:', style: TextStyle(color: Colors.grey)),
+                              const SizedBox(height: 6),
+                              Text(
+                                service.issueNote,
+                                style: theme.textTheme.bodyMedium?.copyWith(
+                                  color: theme.colorScheme.onSurface.withOpacity(0.8),
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
                       const SizedBox(height: 32),
 
                       // Dependencies List

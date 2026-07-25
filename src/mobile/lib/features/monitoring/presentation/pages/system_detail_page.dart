@@ -187,6 +187,39 @@ class _SystemDetailPageState extends State<SystemDetailPage> {
     }
   }
 
+  Widget _buildIssueStatusBadge(String status, ThemeData theme) {
+    Color badgeColor;
+    switch (status.toUpperCase()) {
+      case 'OPEN':
+        badgeColor = theme.colorScheme.error;
+        break;
+      case 'IN_PROGRESS':
+        badgeColor = Colors.orangeAccent;
+        break;
+      case 'RESOLVED':
+        badgeColor = const Color(0xFF10B981);
+        break;
+      default:
+        badgeColor = Colors.grey;
+    }
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      decoration: BoxDecoration(
+        color: badgeColor.withOpacity(0.1),
+        borderRadius: BorderRadius.circular(4),
+        border: Border.all(color: badgeColor.withOpacity(0.2)),
+      ),
+      child: Text(
+        'ISSUE: $status',
+        style: TextStyle(
+          color: badgeColor,
+          fontWeight: FontWeight.bold,
+          fontSize: 8,
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -435,6 +468,22 @@ class _SystemDetailPageState extends State<SystemDetailPage> {
                                         style: theme.textTheme.bodyMedium?.copyWith(
                                           fontSize: 12,
                                         ),
+                                      ),
+                                      const SizedBox(height: 8),
+                                      Row(
+                                        children: [
+                                          _buildIssueStatusBadge(service.issueStatus, theme),
+                                          const SizedBox(width: 8),
+                                          Text(
+                                            service.handledBy.isNotEmpty
+                                                ? 'Assignee: ${service.handledBy}'
+                                                : 'Assignee: None',
+                                            style: TextStyle(
+                                              fontSize: 11,
+                                              color: theme.colorScheme.onSurface.withOpacity(0.5),
+                                            ),
+                                          ),
+                                        ],
                                       ),
                                       if (hasAnomaly) ...[
                                         const SizedBox(height: 8),

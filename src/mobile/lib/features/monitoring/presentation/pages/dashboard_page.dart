@@ -401,7 +401,7 @@ class _DashboardPageState extends State<DashboardPage> {
                                   const SizedBox(width: 12),
                                   Expanded(
                                     child: Text(
-                                      'No anomalies evaluated yet. Tap "Evaluate" to scan systems.',
+                                      'No anomalies evaluated yet. Tap "Anomaly" to scan systems.',
                                       style: TextStyle(
                                         color: theme.colorScheme.onSurface.withOpacity(0.6),
                                       ),
