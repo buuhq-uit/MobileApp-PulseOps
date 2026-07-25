@@ -8,6 +8,9 @@ import 'features/auth/domain/usecases/login_with_sso_usecase.dart';
 import 'features/auth/presentation/bloc/login_bloc.dart';
 import 'features/auth/presentation/pages/login_page.dart';
 
+import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_messaging/firebase_messaging.dart';
+
 // Monitoring Feature Imports
 import 'features/monitoring/data/datasources/monitoring_remote_data_source.dart';
 import 'features/monitoring/data/repositories/monitoring_repository_impl.dart';
@@ -16,8 +19,23 @@ import 'features/monitoring/domain/usecases/get_services_usecase.dart';
 import 'features/monitoring/domain/usecases/evaluate_all_anomalies_usecase.dart';
 import 'features/monitoring/presentation/bloc/monitoring_bloc.dart';
 
-void main() {
+void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await Firebase.initializeApp();
+
+  try {
+    await FirebaseMessaging.instance.requestPermission(
+      alert: true,
+      badge: true,
+      sound: true,
+    );
+    FirebaseMessaging.onMessage.listen((RemoteMessage message) {
+      debugPrint('Foreground Notification: ${message.notification?.title}');
+      debugPrint('Body: ${message.notification?.body}');
+    });
+  } catch (e) {
+    debugPrint("FCM Init Error: $e");
+  }
   
   // Auth Dependency Injection setup
   final authRemoteDataSource = AuthRemoteDataSourceImpl();

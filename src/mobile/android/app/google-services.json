@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "738839213073",
+    "project_id": "pulseops-uit-92359",
+    "storage_bucket": "pulseops-uit-92359.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:738839213073:android:44142c6da758f4e5ee6db0",
+        "android_client_info": {
+          "package_name": "com.buuhq.pulseops.pulseops"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAK2PMAujL_l35q-fV-rEBMjbLuGAs1LjQ"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
