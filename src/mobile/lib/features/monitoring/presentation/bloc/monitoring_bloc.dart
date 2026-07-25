@@ -5,6 +5,7 @@ import '../../domain/entities/anomaly_entity.dart';
 import '../../domain/usecases/get_systems_usecase.dart';
 import '../../domain/usecases/get_services_usecase.dart';
 import '../../domain/usecases/evaluate_all_anomalies_usecase.dart';
+import '../../domain/usecases/get_notification_history_usecase.dart';
 import 'monitoring_event.dart';
 import 'monitoring_state.dart';
 
@@ -12,6 +13,7 @@ class MonitoringBloc extends Bloc<MonitoringEvent, MonitoringState> {
   final GetSystemsUseCase getSystemsUseCase;
   final GetServicesUseCase getServicesUseCase;
   final EvaluateAllAnomaliesUseCase evaluateAllAnomaliesUseCase;
+  final GetNotificationHistoryUseCase getNotificationHistoryUseCase;
 
   List<SystemEntity> _cachedSystems = [];
   List<AnomalyEntity> _latestAnomalies = [];
@@ -22,10 +24,12 @@ class MonitoringBloc extends Bloc<MonitoringEvent, MonitoringState> {
     required this.getSystemsUseCase,
     required this.getServicesUseCase,
     required this.evaluateAllAnomaliesUseCase,
+    required this.getNotificationHistoryUseCase,
   }) : super(MonitoringInitial()) {
     on<LoadSystems>(_onLoadSystems);
     on<LoadSystemServices>(_onLoadSystemServices);
     on<EvaluateAllAnomaliesEvent>(_onEvaluateAllAnomalies);
+    on<LoadNotificationHistory>(_onLoadNotificationHistory);
   }
 
   Future<void> _onLoadSystems(LoadSystems event, Emitter<MonitoringState> emit) async {
@@ -70,6 +74,16 @@ class MonitoringBloc extends Bloc<MonitoringEvent, MonitoringState> {
       }
     } catch (e) {
       emit(MonitoringFailure('Failed to evaluate anomalies: ${e.toString()}'));
+    }
+  }
+
+  Future<void> _onLoadNotificationHistory(LoadNotificationHistory event, Emitter<MonitoringState> emit) async {
+    emit(MonitoringLoading());
+    try {
+      final notifications = await getNotificationHistoryUseCase();
+      emit(NotificationHistoryLoaded(notifications));
+    } catch (e) {
+      emit(MonitoringFailure('Failed to load notifications: ${e.toString()}'));
     }
   }
 }

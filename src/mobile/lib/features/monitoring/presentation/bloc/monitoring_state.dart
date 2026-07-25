@@ -42,6 +42,15 @@ class SystemServicesLoaded extends MonitoringState {
   List<Object?> get props => [system, services, anomalies];
 }
 
+class NotificationHistoryLoaded extends MonitoringState {
+  final List<AnomalyEntity> notifications;
+
+  const NotificationHistoryLoaded(this.notifications);
+
+  @override
+  List<Object?> get props => [notifications];
+}
+
 class MonitoringFailure extends MonitoringState {
   final String errorMessage;
 

@@ -20,3 +20,5 @@ class LoadSystemServices extends MonitoringEvent {
 }
 
 class EvaluateAllAnomaliesEvent extends MonitoringEvent {}
+
+class LoadNotificationHistory extends MonitoringEvent {}

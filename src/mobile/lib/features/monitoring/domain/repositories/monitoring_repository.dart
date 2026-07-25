@@ -6,4 +6,5 @@ abstract class MonitoringRepository {
   Future<List<SystemEntity>> getAllSystems();
   Future<List<ServiceEntity>> getServicesBySystem(int systemId);
   Future<List<AnomalyEntity>> evaluateAllAnomalies();
+  Future<List<AnomalyEntity>> getNotificationHistory();
 }

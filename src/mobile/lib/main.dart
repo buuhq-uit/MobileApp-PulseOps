@@ -17,7 +17,16 @@ import 'features/monitoring/data/repositories/monitoring_repository_impl.dart';
 import 'features/monitoring/domain/usecases/get_systems_usecase.dart';
 import 'features/monitoring/domain/usecases/get_services_usecase.dart';
 import 'features/monitoring/domain/usecases/evaluate_all_anomalies_usecase.dart';
+import 'features/monitoring/domain/usecases/get_notification_history_usecase.dart';
 import 'features/monitoring/presentation/bloc/monitoring_bloc.dart';
+
+final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
+
+void _handleNotificationClick(RemoteMessage message) {
+  debugPrint("User clicked notification: ${message.notification?.title}");
+  // Pop back to dashboard
+  navigatorKey.currentState?.popUntil((route) => route.isFirst);
+}
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -32,6 +41,14 @@ void main() async {
     FirebaseMessaging.onMessage.listen((RemoteMessage message) {
       debugPrint('Foreground Notification: ${message.notification?.title}');
       debugPrint('Body: ${message.notification?.body}');
+    });
+    FirebaseMessaging.onMessageOpenedApp.listen((RemoteMessage message) {
+      _handleNotificationClick(message);
+    });
+    FirebaseMessaging.instance.getInitialMessage().then((RemoteMessage? message) {
+      if (message != null) {
+        _handleNotificationClick(message);
+      }
     });
   } catch (e) {
     debugPrint("FCM Init Error: $e");
@@ -49,6 +66,7 @@ void main() async {
   final getSystemsUseCase = GetSystemsUseCase(monitoringRepository);
   final getServicesUseCase = GetServicesUseCase(monitoringRepository);
   final evaluateAllAnomaliesUseCase = EvaluateAllAnomaliesUseCase(monitoringRepository);
+  final getNotificationHistoryUseCase = GetNotificationHistoryUseCase(monitoringRepository);
 
   runApp(MyApp(
     loginUseCase: loginUseCase,
@@ -57,6 +75,7 @@ void main() async {
       getSystemsUseCase: getSystemsUseCase,
       getServicesUseCase: getServicesUseCase,
       evaluateAllAnomaliesUseCase: evaluateAllAnomaliesUseCase,
+      getNotificationHistoryUseCase: getNotificationHistoryUseCase,
     ),
   ));
 }
@@ -88,6 +107,7 @@ class MyApp extends StatelessWidget {
         ),
       ],
       child: MaterialApp(
+        navigatorKey: navigatorKey,
         title: 'PulseOps Control Plane',
         debugShowCheckedModeBanner: false,
         theme: AppTheme.darkTheme,

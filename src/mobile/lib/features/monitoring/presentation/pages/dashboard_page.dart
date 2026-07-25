@@ -10,6 +10,7 @@ import '../../../auth/presentation/bloc/login_event.dart';
 import '../../../auth/presentation/bloc/login_state.dart';
 import '../../../auth/presentation/pages/login_page.dart';
 import 'system_detail_page.dart';
+import 'notifications_page.dart';
 
 class DashboardPage extends StatefulWidget {
   const DashboardPage({super.key});
@@ -93,6 +94,19 @@ class _DashboardPageState extends State<DashboardPage> {
             selected: true,
             onTap: () {
               Navigator.pop(context); // close drawer
+            },
+          ),
+
+          ListTile(
+            leading: const Icon(Icons.notifications_active_rounded),
+            title: const Text('Alert Logs'),
+            subtitle: const Text('View sent notifications history', style: TextStyle(fontSize: 10)),
+            onTap: () {
+              Navigator.pop(context); // close drawer
+              Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const NotificationsPage()),
+              );
             },
           ),
           

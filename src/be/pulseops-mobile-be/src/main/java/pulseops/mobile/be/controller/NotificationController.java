@@ -27,4 +27,10 @@ public class NotificationController {
         String result = notificationService.sendNotification(request);
         return ResponseEntity.ok(Map.of("result", result));
     }
+
+    @GetMapping
+    @Operation(summary = "Get push notification history (recently sent alerts)")
+    public ResponseEntity<java.util.List<pulseops.mobile.be.dto.anomaly.AnomalyResponse>> getHistory() {
+        return ResponseEntity.ok(notificationService.getNotificationHistory());
+    }
 }

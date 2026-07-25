@@ -26,4 +26,10 @@ class MonitoringRepositoryImpl implements MonitoringRepository {
     final models = await remoteDataSource.evaluateAllAnomalies();
     return List<AnomalyEntity>.from(models);
   }
+
+  @override
+  Future<List<AnomalyEntity>> getNotificationHistory() async {
+    final models = await remoteDataSource.getNotificationHistory();
+    return List<AnomalyEntity>.from(models);
+  }
 }

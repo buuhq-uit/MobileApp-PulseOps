@@ -13,4 +13,7 @@ public interface AnomalyEventRepository extends JpaRepository<AnomalyEvent, Long
 
     /** Các event chưa gửi notification */
     java.util.List<AnomalyEvent> findByNotificationSentFalseAndScoreGreaterThanEqual(Double threshold);
+
+    /** Các event đã gửi notification, xếp theo thời gian mới nhất */
+    java.util.List<AnomalyEvent> findByNotificationSentTrueOrderByEvaluatedAtDesc();
 }

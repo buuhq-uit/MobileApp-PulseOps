@@ -10,6 +10,7 @@ import 'package:pulseops/features/monitoring/data/repositories/monitoring_reposi
 import 'package:pulseops/features/monitoring/domain/usecases/get_systems_usecase.dart';
 import 'package:pulseops/features/monitoring/domain/usecases/get_services_usecase.dart';
 import 'package:pulseops/features/monitoring/domain/usecases/evaluate_all_anomalies_usecase.dart';
+import 'package:pulseops/features/monitoring/domain/usecases/get_notification_history_usecase.dart';
 import 'package:pulseops/features/monitoring/presentation/bloc/monitoring_bloc.dart';
 
 void main() {
@@ -25,11 +26,13 @@ void main() {
     final getSystemsUseCase = GetSystemsUseCase(monitoringRepository);
     final getServicesUseCase = GetServicesUseCase(monitoringRepository);
     final evaluateAllAnomaliesUseCase = EvaluateAllAnomaliesUseCase(monitoringRepository);
+    final getNotificationHistoryUseCase = GetNotificationHistoryUseCase(monitoringRepository);
 
     final monitoringBloc = MonitoringBloc(
       getSystemsUseCase: getSystemsUseCase,
       getServicesUseCase: getServicesUseCase,
       evaluateAllAnomaliesUseCase: evaluateAllAnomaliesUseCase,
+      getNotificationHistoryUseCase: getNotificationHistoryUseCase,
     );
 
     // Build our app and trigger a frame.
