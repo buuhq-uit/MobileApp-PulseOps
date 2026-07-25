@@ -4,6 +4,7 @@ import 'package:pulseops/features/auth/data/repositories/auth_repository_impl.da
 import 'package:pulseops/features/auth/domain/usecases/login_usecase.dart';
 import 'package:pulseops/features/auth/domain/usecases/login_with_sso_usecase.dart';
 import 'package:pulseops/main.dart';
+import 'package:pulseops/features/auth/presentation/bloc/login_bloc.dart';
 
 import 'package:pulseops/features/monitoring/data/datasources/monitoring_remote_data_source.dart';
 import 'package:pulseops/features/monitoring/data/repositories/monitoring_repository_impl.dart';
@@ -35,10 +36,14 @@ void main() {
       getNotificationHistoryUseCase: getNotificationHistoryUseCase,
     );
 
-    // Build our app and trigger a frame.
-    await tester.pumpWidget(MyApp(
+    final loginBloc = LoginBloc(
       loginUseCase: loginUseCase,
       loginWithSSOUseCase: loginWithSSOUseCase,
+    );
+
+    // Build our app and trigger a frame.
+    await tester.pumpWidget(MyApp(
+      loginBloc: loginBloc,
       monitoringBloc: monitoringBloc,
     ));
 

@@ -6,6 +6,7 @@ import 'features/auth/data/repositories/auth_repository_impl.dart';
 import 'features/auth/domain/usecases/login_usecase.dart';
 import 'features/auth/domain/usecases/login_with_sso_usecase.dart';
 import 'features/auth/presentation/bloc/login_bloc.dart';
+import 'features/auth/presentation/bloc/login_state.dart';
 import 'features/auth/presentation/pages/login_page.dart';
 
 import 'package:firebase_core/firebase_core.dart';
@@ -24,8 +25,13 @@ import 'core/widgets/in_app_notification_dropdown.dart';
 
 final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
 MonitoringBloc? globalMonitoringBloc;
+LoginBloc? globalLoginBloc;
 
 void _handleNotificationClick(RemoteMessage message) {
+  if (globalLoginBloc == null || globalLoginBloc!.state is! LoginSuccess) {
+    debugPrint("User is not logged in. Ignoring notification click action.");
+    return;
+  }
   debugPrint("User clicked notification: ${message.notification?.title}");
   // Pop back to dashboard
   navigatorKey.currentState?.popUntil((route) => route.isFirst);
@@ -51,6 +57,10 @@ void main() async {
       sound: true,
     );
     FirebaseMessaging.onMessage.listen((RemoteMessage message) {
+      if (globalLoginBloc == null || globalLoginBloc!.state is! LoginSuccess) {
+        debugPrint("Skipping foreground dropdown display: User is not logged in.");
+        return;
+      }
       debugPrint('Foreground Notification: ${message.notification?.title}');
       debugPrint('Body: ${message.notification?.body}');
 
@@ -107,22 +117,25 @@ void main() async {
   );
   globalMonitoringBloc = monitoringBloc;
 
-  runApp(MyApp(
+  final loginBloc = LoginBloc(
     loginUseCase: loginUseCase,
     loginWithSSOUseCase: loginWithSSOUseCase,
+  );
+  globalLoginBloc = loginBloc;
+
+  runApp(MyApp(
+    loginBloc: loginBloc,
     monitoringBloc: monitoringBloc,
   ));
 }
 
 class MyApp extends StatelessWidget {
-  final LoginUseCase loginUseCase;
-  final LoginWithSSOUseCase loginWithSSOUseCase;
+  final LoginBloc loginBloc;
   final MonitoringBloc monitoringBloc;
 
   const MyApp({
     super.key,
-    required this.loginUseCase,
-    required this.loginWithSSOUseCase,
+    required this.loginBloc,
     required this.monitoringBloc,
   });
 
@@ -130,11 +143,8 @@ class MyApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MultiBlocProvider(
       providers: [
-        BlocProvider<LoginBloc>(
-          create: (context) => LoginBloc(
-            loginUseCase: loginUseCase,
-            loginWithSSOUseCase: loginWithSSOUseCase,
-          ),
+        BlocProvider<LoginBloc>.value(
+          value: loginBloc,
         ),
         BlocProvider<MonitoringBloc>.value(
           value: monitoringBloc,
