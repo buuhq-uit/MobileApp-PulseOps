@@ -34,3 +34,6 @@ class LoginWithSSOSubmitted extends LoginEvent {
   @override
   List<Object?> get props => [provider, workspaceDomain];
 }
+
+class LogoutRequested extends LoginEvent {}
+

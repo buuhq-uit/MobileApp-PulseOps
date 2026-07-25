@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'package:http/http.dart' as http;
+import '../../../../core/api_client.dart';
 import '../models/user_model.dart';
 
 abstract class AuthRemoteDataSource {
@@ -20,30 +23,54 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
     required String password,
     required String workspaceDomain,
   }) async {
-    // Simulate network delay
-    await Future.delayed(const Duration(seconds: 1));
-
-    // Simulated validation logic
-    if (email.isEmpty || password.isEmpty || workspaceDomain.isEmpty) {
-      throw Exception('Missing required credentials.');
-    }
-
-    if (email == 'error@pulseops.com') {
-      throw Exception('Invalid email or password.');
-    }
-    
-    if (workspaceDomain != 'pulseops.com' && workspaceDomain != 'corp.pulseops.com') {
-      throw Exception('Workspace domain "$workspaceDomain" does not exist.');
-    }
-
-    // Mock successful login response
-    return UserModel(
-      id: 'usr_pulse_001',
-      email: email,
-      fullName: 'John Doe (Enterprise Admin)',
-      workspaceDomain: workspaceDomain,
-      token: 'jwt_mock_token_xyz123abc456',
+    final response = await http.post(
+      Uri.parse('${ApiClient.baseUrl}/api/auth/login'),
+      headers: {'Content-Type': 'application/json'},
+      body: jsonEncode({
+        'username': email,
+        'password': password,
+      }),
     );
+
+    if (response.statusCode == 200) {
+      final data = jsonDecode(response.body) as Map<String, dynamic>;
+      
+      final user = UserModel(
+        id: (data['userId'] ?? '').toString(),
+        email: data['email'] ?? data['username'] ?? email,
+        fullName: data['username'] ?? 'User',
+        workspaceDomain: workspaceDomain,
+        token: data['accessToken'] ?? '',
+      );
+
+      // Save token globally for subsequent monitoring requests
+      ApiClient.token = user.token;
+
+      // Register device FCM token if needed by the backend - we can call /api/auth/register-device
+      try {
+        await http.post(
+          Uri.parse('${ApiClient.baseUrl}/api/auth/register-device'),
+          headers: ApiClient.headers,
+          body: jsonEncode({
+            'username': user.fullName,
+            'fcmToken': 'fcm_mock_token_for_mobile_app_123',
+          }),
+        );
+      } catch (e) {
+        // Suppress FCM register errors since notifications are optional locally
+      }
+
+      return user;
+    } else {
+      String errorMessage = 'Login failed. Status code: ${response.statusCode}';
+      try {
+        final errData = jsonDecode(response.body);
+        if (errData is Map && errData.containsKey('message')) {
+          errorMessage = errData['message'];
+        }
+      } catch (_) {}
+      throw Exception(errorMessage);
+    }
   }
 
   @override
@@ -51,14 +78,8 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
     required String provider,
     required String workspaceDomain,
   }) async {
-    // Simulate network delay
+    // SSO still mocked or redirected locally
     await Future.delayed(const Duration(seconds: 1));
-
-    if (workspaceDomain.isEmpty) {
-      throw Exception('Workspace domain must be specified for SSO.');
-    }
-
-    // Mock successful SSO response
     return UserModel(
       id: 'usr_pulse_sso_${provider.toLowerCase()}',
       email: 'sso.user@$workspaceDomain',

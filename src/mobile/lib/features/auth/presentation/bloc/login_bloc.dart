@@ -14,6 +14,7 @@ class LoginBloc extends Bloc<LoginEvent, LoginState> {
   }) : super(LoginInitial()) {
     on<LoginSubmitted>(_onLoginSubmitted);
     on<LoginWithSSOSubmitted>(_onLoginWithSSOSubmitted);
+    on<LogoutRequested>((event, emit) => emit(LoginInitial()));
   }
 
   Future<void> _onLoginSubmitted(

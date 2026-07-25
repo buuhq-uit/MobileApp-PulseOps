@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../bloc/login_bloc.dart';
 import '../bloc/login_event.dart';
 import '../bloc/login_state.dart';
+import '../../../monitoring/presentation/pages/dashboard_page.dart';
 
 class LoginPage extends StatefulWidget {
   const LoginPage({super.key});
@@ -87,8 +88,9 @@ class _LoginPageState extends State<LoginPage> {
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
               ),
             );
-            // In a real app, you would navigate to the dashboard here:
-            // Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => const DashboardPage()));
+            Navigator.of(context).pushReplacement(
+              MaterialPageRoute(builder: (_) => const DashboardPage()),
+            );
           } else if (state is LoginFailure) {
             ScaffoldMessenger.of(context).showSnackBar(
               SnackBar(
@@ -264,7 +266,7 @@ class _LoginPageState extends State<LoginPage> {
                                 
                                 // Email Field
                                 Text(
-                                  'Corporate Email',
+                                  'Username or Email',
                                   style: theme.textTheme.bodyMedium?.copyWith(
                                     fontWeight: FontWeight.w600,
                                     color: theme.colorScheme.onSurface,
@@ -274,18 +276,16 @@ class _LoginPageState extends State<LoginPage> {
                                 TextFormField(
                                   controller: _emailController,
                                   enabled: !isLoading,
-                                  keyboardType: TextInputType.emailAddress,
                                   decoration: const InputDecoration(
-                                    prefixIcon: Icon(Icons.email_outlined, size: 20),
-                                    hintText: 'name@company.com',
+                                    prefixIcon: Icon(Icons.person_outline, size: 20),
+                                    hintText: 'e.g. admin or name@company.com',
                                   ),
                                   validator: (value) {
                                     if (value == null || value.trim().isEmpty) {
-                                      return 'Please enter your email';
+                                      return 'Please enter your username or email';
                                     }
-                                    final regex = RegExp(r'^[^@]+@[^@]+\.[^@]+$');
-                                    if (!regex.hasMatch(value.trim())) {
-                                      return 'Please enter a valid corporate email';
+                                    if (value.trim().length < 3) {
+                                      return 'Must be at least 3 characters';
                                     }
                                     return null;
                                   },

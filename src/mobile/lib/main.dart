@@ -8,29 +8,51 @@ import 'features/auth/domain/usecases/login_with_sso_usecase.dart';
 import 'features/auth/presentation/bloc/login_bloc.dart';
 import 'features/auth/presentation/pages/login_page.dart';
 
+// Monitoring Feature Imports
+import 'features/monitoring/data/datasources/monitoring_remote_data_source.dart';
+import 'features/monitoring/data/repositories/monitoring_repository_impl.dart';
+import 'features/monitoring/domain/usecases/get_systems_usecase.dart';
+import 'features/monitoring/domain/usecases/get_services_usecase.dart';
+import 'features/monitoring/domain/usecases/evaluate_all_anomalies_usecase.dart';
+import 'features/monitoring/presentation/bloc/monitoring_bloc.dart';
+
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
   
-  // Dependency Injection setup (simplistic for single-feature app)
-  final remoteDataSource = AuthRemoteDataSourceImpl();
-  final authRepository = AuthRepositoryImpl(remoteDataSource: remoteDataSource);
+  // Auth Dependency Injection setup
+  final authRemoteDataSource = AuthRemoteDataSourceImpl();
+  final authRepository = AuthRepositoryImpl(remoteDataSource: authRemoteDataSource);
   final loginUseCase = LoginUseCase(authRepository);
   final loginWithSSOUseCase = LoginWithSSOUseCase(authRepository);
+
+  // Monitoring Dependency Injection setup
+  final monitoringRemoteDataSource = MonitoringRemoteDataSourceImpl();
+  final monitoringRepository = MonitoringRepositoryImpl(remoteDataSource: monitoringRemoteDataSource);
+  final getSystemsUseCase = GetSystemsUseCase(monitoringRepository);
+  final getServicesUseCase = GetServicesUseCase(monitoringRepository);
+  final evaluateAllAnomaliesUseCase = EvaluateAllAnomaliesUseCase(monitoringRepository);
 
   runApp(MyApp(
     loginUseCase: loginUseCase,
     loginWithSSOUseCase: loginWithSSOUseCase,
+    monitoringBloc: MonitoringBloc(
+      getSystemsUseCase: getSystemsUseCase,
+      getServicesUseCase: getServicesUseCase,
+      evaluateAllAnomaliesUseCase: evaluateAllAnomaliesUseCase,
+    ),
   ));
 }
 
 class MyApp extends StatelessWidget {
   final LoginUseCase loginUseCase;
   final LoginWithSSOUseCase loginWithSSOUseCase;
+  final MonitoringBloc monitoringBloc;
 
   const MyApp({
     super.key,
     required this.loginUseCase,
     required this.loginWithSSOUseCase,
+    required this.monitoringBloc,
   });
 
   @override
@@ -42,6 +64,9 @@ class MyApp extends StatelessWidget {
             loginUseCase: loginUseCase,
             loginWithSSOUseCase: loginWithSSOUseCase,
           ),
+        ),
+        BlocProvider<MonitoringBloc>.value(
+          value: monitoringBloc,
         ),
       ],
       child: MaterialApp(
