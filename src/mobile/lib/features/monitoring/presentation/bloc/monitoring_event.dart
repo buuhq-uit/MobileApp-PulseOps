@@ -22,3 +22,12 @@ class LoadSystemServices extends MonitoringEvent {
 class EvaluateAllAnomaliesEvent extends MonitoringEvent {}
 
 class LoadNotificationHistory extends MonitoringEvent {}
+
+class HandleNotificationIncident extends MonitoringEvent {
+  final int serviceId;
+
+  const HandleNotificationIncident(this.serviceId);
+
+  @override
+  List<Object?> get props => [serviceId];
+}

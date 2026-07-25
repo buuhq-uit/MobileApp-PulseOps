@@ -149,11 +149,25 @@ class _DashboardPageState extends State<DashboardPage> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
 
-    return Scaffold(
-      key: _scaffoldKey,
-      drawer: _buildDrawer(context),
-      body: Stack(
-        children: [
+    return BlocListener<MonitoringBloc, MonitoringState>(
+      listener: (context, state) {
+        if (state is NavigateToIncident) {
+          Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (context) => SystemDetailPage(
+                system: state.system,
+                highlightServiceId: state.serviceId,
+              ),
+            ),
+          );
+        }
+      },
+      child: Scaffold(
+        key: _scaffoldKey,
+        drawer: _buildDrawer(context),
+        body: Stack(
+          children: [
           // Background ambient lights
           Positioned(
             top: -120,
@@ -633,7 +647,7 @@ class _DashboardPageState extends State<DashboardPage> {
           ),
         ],
       ),
-    );
+    ),);
   }
 
   Widget _buildSummaryCard(

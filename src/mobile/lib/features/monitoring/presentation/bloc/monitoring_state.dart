@@ -51,6 +51,19 @@ class NotificationHistoryLoaded extends MonitoringState {
   List<Object?> get props => [notifications];
 }
 
+class NavigateToIncident extends MonitoringState {
+  final SystemEntity system;
+  final int serviceId;
+
+  const NavigateToIncident({
+    required this.system,
+    required this.serviceId,
+  });
+
+  @override
+  List<Object?> get props => [system, serviceId];
+}
+
 class MonitoringFailure extends MonitoringState {
   final String errorMessage;
 

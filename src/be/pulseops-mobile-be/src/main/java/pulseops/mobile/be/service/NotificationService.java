@@ -113,12 +113,20 @@ public class NotificationService {
 
     private String sendViaFirebase(String token, String title, String body, Map<String, String> data) {
         try {
+            com.google.firebase.messaging.AndroidConfig androidConfig = com.google.firebase.messaging.AndroidConfig.builder()
+                    .setPriority(com.google.firebase.messaging.AndroidConfig.Priority.HIGH)
+                    .setNotification(com.google.firebase.messaging.AndroidNotification.builder()
+                            .setChannelId("pulseops_alerts")
+                            .build())
+                    .build();
+
             com.google.firebase.messaging.Message message = com.google.firebase.messaging.Message.builder()
                     .setToken(token)
                     .setNotification(com.google.firebase.messaging.Notification.builder()
                             .setTitle(title)
                             .setBody(body)
                             .build())
+                    .setAndroidConfig(androidConfig)
                     .putAllData(data)
                     .build();
 

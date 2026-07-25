@@ -30,6 +30,7 @@ class MonitoringBloc extends Bloc<MonitoringEvent, MonitoringState> {
     on<LoadSystemServices>(_onLoadSystemServices);
     on<EvaluateAllAnomaliesEvent>(_onEvaluateAllAnomalies);
     on<LoadNotificationHistory>(_onLoadNotificationHistory);
+    on<HandleNotificationIncident>(_onHandleNotificationIncident);
   }
 
   Future<void> _onLoadSystems(LoadSystems event, Emitter<MonitoringState> emit) async {
@@ -84,6 +85,33 @@ class MonitoringBloc extends Bloc<MonitoringEvent, MonitoringState> {
       emit(NotificationHistoryLoaded(notifications));
     } catch (e) {
       emit(MonitoringFailure('Failed to load notifications: ${e.toString()}'));
+    }
+  }
+
+  Future<void> _onHandleNotificationIncident(HandleNotificationIncident event, Emitter<MonitoringState> emit) async {
+    emit(MonitoringLoading());
+    try {
+      final systems = await getSystemsUseCase();
+      if (systems.isNotEmpty && _cachedSystems.isEmpty) {
+        _cachedSystems = systems;
+      }
+      SystemEntity? foundSystem;
+      for (final sys in systems) {
+        final services = await getServicesUseCase(sys.id);
+        final hasService = services.any((svc) => svc.id == event.serviceId);
+        if (hasService) {
+          foundSystem = sys;
+          break;
+        }
+      }
+      if (foundSystem != null) {
+        emit(NavigateToIncident(system: foundSystem, serviceId: event.serviceId));
+        emit(SystemsLoaded(systems: _cachedSystems, anomalies: _latestAnomalies));
+      } else {
+        emit(SystemsLoaded(systems: systems, anomalies: _latestAnomalies));
+      }
+    } catch (e) {
+      emit(MonitoringFailure('Failed to handle notification incident: ${e.toString()}'));
     }
   }
 }

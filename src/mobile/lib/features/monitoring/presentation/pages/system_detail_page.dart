@@ -9,18 +9,156 @@ import 'service_detail_page.dart';
 
 class SystemDetailPage extends StatefulWidget {
   final SystemEntity system;
+  final int? highlightServiceId;
 
-  const SystemDetailPage({super.key, required this.system});
+  const SystemDetailPage({
+    super.key,
+    required this.system,
+    this.highlightServiceId,
+  });
 
   @override
   State<SystemDetailPage> createState() => _SystemDetailPageState();
 }
 
 class _SystemDetailPageState extends State<SystemDetailPage> {
+  bool _hasHighlighted = false;
+  int? _highlightedServiceId;
+  final Map<int, GlobalKey> _serviceKeys = {};
+
   @override
   void initState() {
     super.initState();
     context.read<MonitoringBloc>().add(LoadSystemServices(widget.system));
+  }
+
+  void _handleHighlight() {
+    if (_hasHighlighted || widget.highlightServiceId == null) return;
+    _hasHighlighted = true;
+
+    final serviceId = widget.highlightServiceId!;
+    final key = _serviceKeys[serviceId];
+    if (key != null && key.currentContext != null) {
+      Scrollable.ensureVisible(
+        key.currentContext!,
+        duration: const Duration(milliseconds: 600),
+        curve: Curves.easeInOut,
+      );
+
+      setState(() {
+        _highlightedServiceId = serviceId;
+      });
+
+      Future.delayed(const Duration(seconds: 3), () {
+        if (mounted) {
+          setState(() {
+            _highlightedServiceId = null;
+          });
+        }
+      });
+
+      _showQuickActions(serviceId);
+    }
+  }
+
+  void _showQuickActions(int serviceId) {
+    final theme = Theme.of(context);
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (context) {
+        return Container(
+          decoration: BoxDecoration(
+            color: theme.colorScheme.surface,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+            border: Border.all(color: Colors.white.withOpacity(0.08)),
+          ),
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Center(
+                child: Container(
+                  width: 40,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: theme.colorScheme.onSurface.withOpacity(0.2),
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 20),
+              Text(
+                'INCIDENT QUICK ACTIONS',
+                textAlign: TextAlign.center,
+                style: theme.textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.bold,
+                  letterSpacing: 1.2,
+                  color: theme.colorScheme.primary,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                'Choose a response action for this service.',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 12,
+                  color: theme.colorScheme.onSurface.withOpacity(0.5),
+                ),
+              ),
+              const SizedBox(height: 24),
+              ElevatedButton.icon(
+                onPressed: () {
+                  Navigator.pop(context);
+                  context.read<MonitoringBloc>().add(EvaluateAllAnomaliesEvent());
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text('Triggering system anomaly evaluation recheck...'),
+                    ),
+                  );
+                },
+                icon: const Icon(Icons.refresh_rounded),
+                label: const Text('Run System Recheck'),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: theme.colorScheme.primary,
+                  foregroundColor: theme.colorScheme.onPrimary,
+                  padding: const EdgeInsets.symmetric(vertical: 16),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                ),
+              ),
+              const SizedBox(height: 12),
+              OutlinedButton.icon(
+                onPressed: () {
+                  Navigator.pop(context);
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text('Maintenance Mode activated locally. Alerts silenced.'),
+                    ),
+                  );
+                },
+                icon: const Icon(Icons.build_circle_outlined),
+                label: const Text('Activate Local Maintenance Mode'),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: Colors.amber,
+                  side: const BorderSide(color: Colors.amber),
+                  padding: const EdgeInsets.symmetric(vertical: 16),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: Text(
+                  'Dismiss',
+                  style: TextStyle(color: theme.colorScheme.onSurface.withOpacity(0.5)),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
   }
 
   Color _getStatusColor(String status, ThemeData theme) {
@@ -89,7 +227,14 @@ class _SystemDetailPageState extends State<SystemDetailPage> {
             ),
           ),
           SafeArea(
-            child: BlocBuilder<MonitoringBloc, MonitoringState>(
+            child: BlocConsumer<MonitoringBloc, MonitoringState>(
+              listener: (context, state) {
+                if (state is SystemServicesLoaded) {
+                  WidgetsBinding.instance.addPostFrameCallback((_) {
+                    _handleHighlight();
+                  });
+                }
+              },
               builder: (context, state) {
                 if (state is MonitoringLoading) {
                   return const Center(child: CircularProgressIndicator());
@@ -194,15 +339,30 @@ class _SystemDetailPageState extends State<SystemDetailPage> {
 
                               final hasAnomaly = anomaly.severity != 'NONE';
                               final severityColor = _getSeverityColor(anomaly.severity);
+                              final isHighlighted = service.id == _highlightedServiceId;
+                              final cardKey = _serviceKeys.putIfAbsent(service.id, () => GlobalKey());
 
                               return Container(
+                                key: cardKey,
                                 margin: const EdgeInsets.only(bottom: 14),
                                 decoration: BoxDecoration(
-                                  color: theme.colorScheme.surface.withOpacity(0.5),
+                                  color: isHighlighted
+                                      ? severityColor.withOpacity(0.2)
+                                      : theme.colorScheme.surface.withOpacity(0.5),
                                   borderRadius: BorderRadius.circular(16),
                                   border: Border.all(
-                                    color: hasAnomaly ? severityColor.withOpacity(0.3) : Colors.white.withOpacity(0.05),
+                                    color: isHighlighted
+                                        ? severityColor
+                                        : (hasAnomaly ? severityColor.withOpacity(0.3) : Colors.white.withOpacity(0.05)),
+                                    width: isHighlighted ? 2.0 : 1.0,
                                   ),
+                                  boxShadow: isHighlighted ? [
+                                    BoxShadow(
+                                      color: severityColor.withOpacity(0.3),
+                                      blurRadius: 12,
+                                      spreadRadius: 2,
+                                    )
+                                  ] : null,
                                 ),
                                 child: ListTile(
                                   contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),

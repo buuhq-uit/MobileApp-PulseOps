@@ -19,13 +19,24 @@ import 'features/monitoring/domain/usecases/get_services_usecase.dart';
 import 'features/monitoring/domain/usecases/evaluate_all_anomalies_usecase.dart';
 import 'features/monitoring/domain/usecases/get_notification_history_usecase.dart';
 import 'features/monitoring/presentation/bloc/monitoring_bloc.dart';
+import 'features/monitoring/presentation/bloc/monitoring_event.dart';
 
 final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
+MonitoringBloc? globalMonitoringBloc;
 
 void _handleNotificationClick(RemoteMessage message) {
   debugPrint("User clicked notification: ${message.notification?.title}");
   // Pop back to dashboard
   navigatorKey.currentState?.popUntil((route) => route.isFirst);
+
+  final data = message.data;
+  final serviceIdStr = data['serviceId'];
+  if (serviceIdStr != null && globalMonitoringBloc != null) {
+    final serviceId = int.tryParse(serviceIdStr);
+    if (serviceId != null) {
+      globalMonitoringBloc!.add(HandleNotificationIncident(serviceId));
+    }
+  }
 }
 
 void main() async {
@@ -68,15 +79,18 @@ void main() async {
   final evaluateAllAnomaliesUseCase = EvaluateAllAnomaliesUseCase(monitoringRepository);
   final getNotificationHistoryUseCase = GetNotificationHistoryUseCase(monitoringRepository);
 
+  final monitoringBloc = MonitoringBloc(
+    getSystemsUseCase: getSystemsUseCase,
+    getServicesUseCase: getServicesUseCase,
+    evaluateAllAnomaliesUseCase: evaluateAllAnomaliesUseCase,
+    getNotificationHistoryUseCase: getNotificationHistoryUseCase,
+  );
+  globalMonitoringBloc = monitoringBloc;
+
   runApp(MyApp(
     loginUseCase: loginUseCase,
     loginWithSSOUseCase: loginWithSSOUseCase,
-    monitoringBloc: MonitoringBloc(
-      getSystemsUseCase: getSystemsUseCase,
-      getServicesUseCase: getServicesUseCase,
-      evaluateAllAnomaliesUseCase: evaluateAllAnomaliesUseCase,
-      getNotificationHistoryUseCase: getNotificationHistoryUseCase,
-    ),
+    monitoringBloc: monitoringBloc,
   ));
 }
 
