@@ -12,6 +12,7 @@ import pulseops.mobile.be.repository.UserRepository;
 
 import java.util.HashMap;
 import java.util.Map;
+import java.util.List;
 
 @Slf4j
 @Service
@@ -87,6 +88,70 @@ public class NotificationService {
         // Mark as sent
         event.setNotificationSent(true);
         anomalyEventRepository.save(event);
+    }
+
+    /**
+     * Send notification when service status changes:
+     *   - RUNNING → DOWN : urgent alert, team needs to act
+     *   - DOWN → RUNNING  : recovery notice, issue may be auto-closed
+     * Skip if service is in MAINTENANCE (planned downtime).
+     */
+    public void sendStatusChangeAlert(ServiceEntity service, String previousStatus, String newStatus) {
+        // MAINTENANCE services suppress all status-change notifications
+        if ("MAINTENANCE".equals(service.getStatus())) {
+            log.info("[Notify] Service '{}' is MAINTENANCE – status-change notification suppressed ({} → {}).",
+                    service.getName(), previousStatus, newStatus);
+            return;
+        }
+
+        String title;
+        String body;
+        String eventType;
+
+        if ("DOWN".equals(newStatus)) {
+            title = "🔴 " + service.getName() + " – SERVICE DOWN";
+            body  = service.getName() + " is DOWN. Issue opened automatically. Please investigate.";
+            eventType = "STATUS_DOWN";
+        } else if ("RUNNING".equals(newStatus) && "DOWN".equals(previousStatus)) {
+            title = "✅ " + service.getName() + " – SERVICE RECOVERED";
+            body  = service.getName() + " has recovered and is back to RUNNING.";
+            eventType = "STATUS_RECOVERED";
+        } else {
+            // No notification for other transitions (e.g. MAINTENANCE changes)
+            return;
+        }
+
+        Map<String, String> data = Map.of(
+                "serviceId", String.valueOf(service.getId()),
+                "eventType", eventType,
+                "previousStatus", previousStatus,
+                "newStatus", newStatus
+        );
+
+        final String titleFinal = title;
+        final String bodyFinal  = body;
+        String ownerUsername = service.getOwnerUsername();
+
+        userRepository.findAll().stream()
+                .filter(u -> u.getFcmToken() != null && !u.getFcmToken().isBlank())
+                .filter(u -> {
+                    boolean isOwner = u.getUsername().equals(ownerUsername);
+                    boolean isAdmin = u.getRoles().stream()
+                            .anyMatch(r -> "ADMIN".equalsIgnoreCase(r.getName()));
+                    return isOwner || isAdmin;
+                })
+                .forEach(user -> {
+                    if (!fcmEnabled) {
+                        String tag = user.getUsername().equals(ownerUsername) ? "[owner]" : "[admin]";
+                        log.info("[FCM-MOCK] StatusChange {} → user={} title='{}'",
+                                tag, user.getUsername(), titleFinal);
+                    } else {
+                        sendViaFirebase(user.getFcmToken(), titleFinal, bodyFinal, data);
+                    }
+                });
+
+        log.info("[Notify] Status-change alert sent: service='{}' {} → {}",
+                service.getName(), previousStatus, newStatus);
     }
 
     // ────────────────────────────────────────────────────────────────────────

@@ -3,7 +3,9 @@ package pulseops.mobile.be.service;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import pulseops.mobile.be.domain.HealthSnapshot;
@@ -23,6 +25,11 @@ public class HealthCheckService {
     private final ServiceRepository serviceRepository;
     private final HealthSnapshotRepository healthSnapshotRepository;
     private final AnomalyService anomalyService;
+
+    /** @Lazy to avoid circular dependency: HealthCheckService -> AnomalyService -> NotificationService */
+    @Lazy
+    @Autowired
+    private NotificationService notificationService;
 
     @Value("${pulseops.health-check.simulate:true}")
     private boolean simulate;
@@ -62,6 +69,9 @@ public class HealthCheckService {
                             service.getName(), currentIssue);
                 }
                 // If IN_PROGRESS: someone is already on it, keep status unchanged
+
+                // Notify: service went DOWN (immediate alert, regardless of anomaly score)
+                notificationService.sendStatusChangeAlert(service, currentStatus, newStatus);
             }
 
             // AUTO-RESOLVE issue when service recovers (was OPEN, no one handling)
@@ -70,6 +80,9 @@ public class HealthCheckService {
                     service.setIssueStatus("RESOLVED");
                     log.info("[Issue] Service '{}' recovered – issueStatus auto-set to RESOLVED", service.getName());
                 }
+
+                // Notify: service recovered (let team know issue may be closed)
+                notificationService.sendStatusChangeAlert(service, currentStatus, newStatus);
             }
 
             service.setStatus(newStatus);
