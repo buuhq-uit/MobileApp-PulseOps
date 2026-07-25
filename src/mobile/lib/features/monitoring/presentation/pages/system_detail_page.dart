@@ -302,7 +302,7 @@ class _SystemDetailPageState extends State<SystemDetailPage> {
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
                             Text(
-                              'Microservices (${services.length})',
+                              'Services (${services.length})',
                               style: theme.textTheme.titleLarge?.copyWith(
                                 fontWeight: FontWeight.bold,
                               ),

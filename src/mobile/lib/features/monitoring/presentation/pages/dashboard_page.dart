@@ -314,7 +314,7 @@ class _DashboardPageState extends State<DashboardPage> {
                                 foregroundColor: Colors.white,
                               ),
                               icon: const Icon(Icons.analytics_outlined, size: 20),
-                              label: const Text('Evaluate'),
+                              label: const Text('Anomaly'),
                               onPressed: () {
                                 context.read<MonitoringBloc>().add(EvaluateAllAnomaliesEvent());
                               },

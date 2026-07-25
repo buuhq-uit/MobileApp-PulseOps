@@ -20,6 +20,7 @@ import 'features/monitoring/domain/usecases/evaluate_all_anomalies_usecase.dart'
 import 'features/monitoring/domain/usecases/get_notification_history_usecase.dart';
 import 'features/monitoring/presentation/bloc/monitoring_bloc.dart';
 import 'features/monitoring/presentation/bloc/monitoring_event.dart';
+import 'core/widgets/in_app_notification_dropdown.dart';
 
 final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
 MonitoringBloc? globalMonitoringBloc;
@@ -52,6 +53,25 @@ void main() async {
     FirebaseMessaging.onMessage.listen((RemoteMessage message) {
       debugPrint('Foreground Notification: ${message.notification?.title}');
       debugPrint('Body: ${message.notification?.body}');
+
+      final context = navigatorKey.currentContext;
+      if (context != null) {
+        late OverlayEntry overlayEntry;
+        overlayEntry = OverlayEntry(
+          builder: (context) => InAppNotificationDropdown(
+            title: message.notification?.title ?? 'Notification',
+            body: message.notification?.body ?? '',
+            onTap: () {
+              overlayEntry.remove();
+              _handleNotificationClick(message);
+            },
+            onDismiss: () {
+              overlayEntry.remove();
+            },
+          ),
+        );
+        Overlay.of(context).insert(overlayEntry);
+      }
     });
     FirebaseMessaging.onMessageOpenedApp.listen((RemoteMessage message) {
       _handleNotificationClick(message);
