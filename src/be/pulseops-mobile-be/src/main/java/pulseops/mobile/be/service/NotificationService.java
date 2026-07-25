@@ -22,6 +22,26 @@ public class NotificationService {
     private final UserRepository userRepository;
     private final AnomalyEventRepository anomalyEventRepository;
 
+    public java.util.List<pulseops.mobile.be.dto.anomaly.AnomalyResponse> getNotificationHistory() {
+        return anomalyEventRepository.findByNotificationSentTrueOrderByEvaluatedAtDesc().stream()
+                .map(event -> {
+                    ServiceEntity service = event.getService();
+                    return pulseops.mobile.be.dto.anomaly.AnomalyResponse.builder()
+                            .serviceId(service.getId())
+                            .serviceName(service.getName())
+                            .serviceKey(service.getServiceKey())
+                            .systemId(service.getSystem() != null ? service.getSystem().getId() : null)
+                            .systemName(service.getSystem() != null ? service.getSystem().getName() : null)
+                            .systemDomain(service.getSystem() != null ? service.getSystem().getDomain() : null)
+                            .score(event.getScore())
+                            .severity(event.getSeverity())
+                            .reason(event.getReason())
+                            .evaluatedAt(event.getEvaluatedAt())
+                            .build();
+                })
+                .collect(java.util.stream.Collectors.toList());
+    }
+
     @Value("${pulseops.fcm.enabled:false}")
     private boolean fcmEnabled;
 
@@ -158,12 +178,20 @@ public class NotificationService {
 
     private String sendViaFirebase(String token, String title, String body, Map<String, String> data) {
         try {
+            com.google.firebase.messaging.AndroidConfig androidConfig = com.google.firebase.messaging.AndroidConfig.builder()
+                    .setPriority(com.google.firebase.messaging.AndroidConfig.Priority.HIGH)
+                    .setNotification(com.google.firebase.messaging.AndroidNotification.builder()
+                            .setChannelId("pulseops_alerts")
+                            .build())
+                    .build();
+
             com.google.firebase.messaging.Message message = com.google.firebase.messaging.Message.builder()
                     .setToken(token)
                     .setNotification(com.google.firebase.messaging.Notification.builder()
                             .setTitle(title)
                             .setBody(body)
                             .build())
+                    .setAndroidConfig(androidConfig)
                     .putAllData(data)
                     .build();
 
